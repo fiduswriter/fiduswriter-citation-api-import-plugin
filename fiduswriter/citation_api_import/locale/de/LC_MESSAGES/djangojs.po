@@ -3,94 +3,94 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Fidus Writer citation API\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-05-14 13:28+0000\n"
+"POT-Creation-Date: 2026-12-19 06:52+0000\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: POEditor.com\n"
 
-#: citation_api_import/static/js/modules/citation_api_import/index.js:33
+#: assets/js/modules/citation_api_import/index.ts:33
 msgid "Search citation databases"
 msgstr "Zitierdatenbankensuche"
 
-#: citation_api_import/static/js/modules/citation_api_import/index.js:55
-#: citation_api_import/static/js/modules/citation_api_import/index.js:74
+#: assets/js/modules/citation_api_import/index.ts:55
+#: assets/js/modules/citation_api_import/index.ts:74
 msgid "Looking..."
 msgstr "Suche..."
 
-#: citation_api_import/static/js/modules/citation_api_import/index.js:83
+#: assets/js/modules/citation_api_import/index.ts:83
 msgid "Select at least one search engine."
 msgstr "Wählen Sie mindestens eine Suchmaschine aus."
 
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:6
+#: assets/js/modules/citation_api_import/templates.ts:6
 msgid "Title, Author, DOI, etc."
 msgstr "Titel, Autor, DOI, usw."
 
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:9
+#: assets/js/modules/citation_api_import/templates.ts:9
 msgid "search"
 msgstr "suchen"
 
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:20
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:92
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:157
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:251
+#: assets/js/modules/citation_api_import/templates.ts:20
+#: assets/js/modules/citation_api_import/templates.ts:92
+#: assets/js/modules/citation_api_import/templates.ts:157
+#: assets/js/modules/citation_api_import/templates.ts:251
 msgid "Title"
 msgstr "Titel"
 
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:21
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:93
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:158
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:252
+#: assets/js/modules/citation_api_import/templates.ts:21
+#: assets/js/modules/citation_api_import/templates.ts:93
+#: assets/js/modules/citation_api_import/templates.ts:158
+#: assets/js/modules/citation_api_import/templates.ts:252
 msgid "Author(s)"
 msgstr "Autor(en)"
 
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:22
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:94
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:159
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:253
+#: assets/js/modules/citation_api_import/templates.ts:22
+#: assets/js/modules/citation_api_import/templates.ts:94
+#: assets/js/modules/citation_api_import/templates.ts:159
+#: assets/js/modules/citation_api_import/templates.ts:253
 msgid "Published"
 msgstr "Veröffentlicht"
 
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:23
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:200
+#: assets/js/modules/citation_api_import/templates.ts:23
+#: assets/js/modules/citation_api_import/templates.ts:200
 msgid "Abstract"
 msgstr "Zusammenfassung"
 
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:43
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:104
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:169
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:216
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:261
+#: assets/js/modules/citation_api_import/templates.ts:43
+#: assets/js/modules/citation_api_import/templates.ts:104
+#: assets/js/modules/citation_api_import/templates.ts:169
+#: assets/js/modules/citation_api_import/templates.ts:216
+#: assets/js/modules/citation_api_import/templates.ts:261
 msgid "Import"
 msgstr "Importieren"
 
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:95
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:199
+#: assets/js/modules/citation_api_import/templates.ts:95
+#: assets/js/modules/citation_api_import/templates.ts:199
 msgid "DOI"
 msgstr "DOI"
 
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:96
+#: assets/js/modules/citation_api_import/templates.ts:96
 msgid "Description"
 msgstr "Beschreibung"
 
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:160
+#: assets/js/modules/citation_api_import/templates.ts:160
 msgid "Journal"
 msgstr "Zeitschrift"
 
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:161
+#: assets/js/modules/citation_api_import/templates.ts:161
 msgid "PMID"
 msgstr "PMID"
 
-#: citation_api_import/static/js/modules/citation_api_import/templates.js:198
+#: assets/js/modules/citation_api_import/templates.ts:198
 msgid "Title/Published"
 msgstr "Titel/veröffentlicht"
 
-#: citation_api_import/static/js/plugins/bibliography_overview/citation_api_import.js:16
+#: assets/js/plugins/bibliography_overview/citation_api_import.ts:16
 msgid "Import from Database"
 msgstr "Aus Datenbank importieren"
 
-#: citation_api_import/static/js/plugins/citation_dialog/citation_api_import.js:14
+#: assets/js/plugins/citation_dialog/citation_api_import.ts:14
 msgid "Import from database"
 msgstr "Aus Datenbank importieren"
 
