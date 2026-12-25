@@ -1,6 +1,8 @@
 include LICENSE
 include README.md
 recursive-include fiduswriter/citation_api_import/static *
+recursive-include fiduswriter/citation_api_import/assets *
+include fiduswriter/citation_api_import/package.json5
 recursive-include fiduswriter/citation_api_import/locale *
 prune travis
 prune fiduswriter/venv

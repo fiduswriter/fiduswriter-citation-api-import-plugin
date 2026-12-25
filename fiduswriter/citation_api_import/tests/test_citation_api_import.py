@@ -1,7 +1,6 @@
 import time
 
 import httpx
-from selenium.common.exceptions import StaleElementReferenceException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.wait import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
@@ -100,24 +99,6 @@ class CitationImportTest(SeleniumHelper, ChannelsLiveServerTestCase):
     def _unmock_external_apis(cls):
         httpx.AsyncClient.get = cls._orig_async_client_get
 
-    def _click_api_import(self):
-        """
-        Click the first API import button. The search result list can
-        re-render between locating the button and clicking it, which replaces
-        the element, so retry on stale element errors.
-        """
-        for _attempt in range(5):
-            try:
-                WebDriverWait(self.driver, 10).until(
-                    EC.element_to_be_clickable(
-                        (By.CSS_SELECTOR, "button.api-import")
-                    )
-                ).click()
-                return
-            except StaleElementReferenceException:
-                time.sleep(0.5)
-        self.fail("Could not click the API import button")
-
     @classmethod
     def setUpClass(cls):
         cls._mock_external_apis()
@@ -150,7 +131,9 @@ class CitationImportTest(SeleniumHelper, ChannelsLiveServerTestCase):
         self.driver.find_element(By.ID, "bibimport-search-text").send_keys(
             "Money"
         )
-        self._click_api_import()
+        WebDriverWait(self.driver, 10).until(
+            EC.element_to_be_clickable((By.CSS_SELECTOR, "button.api-import"))
+        ).click()
         WebDriverWait(self.driver, 10).until(
             EC.presence_of_element_located(
                 (By.CSS_SELECTOR, ".edit-bib.fw-link-text")
@@ -176,10 +159,30 @@ class CitationImportTest(SeleniumHelper, ChannelsLiveServerTestCase):
         WebDriverWait(self.driver, self.wait_time).until(
             EC.presence_of_element_located((By.CLASS_NAME, "editor-toolbar"))
         )
+        # Wait for the document webfonts to finish loading. Until they do, the
+        # layout shifts and a click on .doc-body lands in the title part,
+        # leaving the Cite toolbar button disabled.
+        self.driver.set_script_timeout(30)
+        self.driver.execute_async_script(
+            "document.fonts.ready.then(() => "
+            "arguments[arguments.length - 1]())"
+        )
         self.driver.find_element(By.CSS_SELECTOR, ".doc-body").click()
-        self.driver.find_element(
-            By.CSS_SELECTOR, 'button[title="Cite"]'
-        ).click()
+        # Invoke the Cite toolbar action directly. Clicking the toolbar
+        # button can race the toolbar's responsive re-render (overflow items
+        # move to the "more" menu, replacing the button DOM); the toolbar click
+        # handling itself is covered by the editor tests, while this test
+        # focuses on the citation dialog plugin integration.
+        self.driver.execute_script(
+            "var ed = window.theApp.config.page;"
+            "var item = ed.menu.toolbarModel.content.find("
+            "  function(i){ return i.title === 'Cite' }"
+            ");"
+            "if (item && item.action) item.action(ed);"
+        )
+        WebDriverWait(self.driver, 10).until(
+            EC.presence_of_element_located((By.ID, "configure-citation"))
+        )
         self.driver.find_element(
             By.XPATH, '//*[normalize-space()="Import from database"]'
         ).click()
@@ -187,10 +190,9 @@ class CitationImportTest(SeleniumHelper, ChannelsLiveServerTestCase):
         self.driver.find_element(By.ID, "bibimport-search-text").send_keys(
             "Fish"
         )
-        self._click_api_import()
         WebDriverWait(self.driver, 10).until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, "span.delete"))
-        )
+            EC.element_to_be_clickable((By.CSS_SELECTOR, "button.api-import"))
+        ).click()
         self.assertEqual(
             len(self.driver.find_elements(By.CSS_SELECTOR, "span.delete")), 1
         )

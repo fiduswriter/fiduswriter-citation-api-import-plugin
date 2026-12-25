@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "fiduswriter-citation-api-import"
 description = "A Fidus Writer plugin to import citations via API."
-version = "4.1.1"
+version = "5.0.0a1"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
 authors = [
@@ -24,4 +24,4 @@ classifiers=[
 ]
 
 [project.urls]
-repository = "https://www.github.org/fiduswriter/fiduswriter-citation-api-import"
+repository = "https://www.github.org/fiduswriter/fiduswriter-citation-api-import-plugin"
