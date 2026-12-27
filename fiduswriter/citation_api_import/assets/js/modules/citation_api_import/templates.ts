@@ -100,7 +100,7 @@ export const searchApiResultDataciteTemplate = ({items}) => {
                 item =>
                     `<tr class="item">
                 <td><button type="button" class="api-import fw-button fw-orange fw-small"
-                        data-doi="${item.doi}">
+                        data-doi="${escapeText(String(item.doi || ""))}">
                     ${gettext("Import")}
                 </button></td>
                 <td><h3>
@@ -113,8 +113,12 @@ export const searchApiResultDataciteTemplate = ({items}) => {
                         ${item.author
                             .map(author =>
                                 author.literal
-                                    ? author.literal
-                                    : `${author.family} ${author.given}`
+                                    ? escapeText(String(author.literal))
+                                    : `${escapeText(
+                                          String(author.family || "")
+                                      )} ${escapeText(
+                                          String(author.given || "")
+                                      )}`
                             )
                             .join(", ")}
                     </p>`
@@ -122,10 +126,14 @@ export const searchApiResultDataciteTemplate = ({items}) => {
                 }
                 </td>
                 <td>
-                ${item.published ? `<p>${item.published}</p>` : ""}
+                ${
+                    item.published
+                        ? `<p>${escapeText(String(item.published))}</p>`
+                        : ""
+                }
                 </td>
                 <td>
-                ${item.doi ? `<p>${item.doi}</p>` : ""}
+                ${item.doi ? `<p>${escapeText(String(item.doi))}</p>` : ""}
                 </td>
                 <td>
                 ${

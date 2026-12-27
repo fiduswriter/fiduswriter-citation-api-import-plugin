@@ -31,9 +31,14 @@ export class ZenonSearcher {
     lookup(searchTerm) {
         return get(
             "/api/citation_api_import/proxy/https://zenon.dainst.org/Search/Results",
-            {lookfor: escape(searchTerm), type: "AllFields", submit: "Find"}
+            {lookfor: searchTerm, type: "AllFields", submit: "Find"}
         )
-            .then(response => response.text())
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status)
+                }
+                return response.text()
+            })
             .then(html => {
                 const doc = new DOMParser().parseFromString(html, "text/html")
                 const items = Array.from(doc.querySelectorAll("li.result"))
@@ -89,7 +94,13 @@ export class ZenonSearcher {
                 style: "BibTeX"
             }
         )
-            .then(response => response.text())
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status)
+                }
+                return response.text()
+            })
             .then(bibtex => this.importer.importBibtex(bibtex))
+            .catch(error => console.error("Zenon BibTeX import failed:", error))
     }
 }

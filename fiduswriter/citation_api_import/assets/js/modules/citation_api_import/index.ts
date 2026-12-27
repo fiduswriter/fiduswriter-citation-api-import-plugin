@@ -84,11 +84,18 @@ export class BibLatexApiImporter {
             return
         }
         const lookups = this.searchers.map(searcher => {
-            if (
-                document.getElementById(`bibimport-enable-${searcher.id}`)
-                    .checked
-            ) {
-                return searcher.lookup(searchTerm)
+            const cb = document.getElementById(
+                `bibimport-enable-${searcher.id}`
+            )
+            if (cb && cb.checked) {
+                return Promise.resolve()
+                    .then(() => searcher.lookup(searchTerm))
+                    .catch(error => {
+                        console.error(
+                            `Citation API search failed for ${searcher.id}:`,
+                            error
+                        )
+                    })
             } else {
                 return Promise.resolve()
             }

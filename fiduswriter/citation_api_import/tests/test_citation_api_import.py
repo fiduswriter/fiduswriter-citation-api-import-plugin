@@ -76,8 +76,35 @@ class CitationImportTest(SeleniumHelper, ChannelsLiveServerTestCase):
                     "  year = {2021}\n"
                     "}",
                 )
-            if "api.datacite.org/works" in url:
-                return httpx.Response(200, json={"data": []})
+            if (
+                "api.datacite.org/dois" in url
+                and "/dois/application/" not in url
+            ):
+                return httpx.Response(
+                    200,
+                    json={
+                        "data": [
+                            {
+                                "id": "10.1234/datacite-doi",
+                                "type": "dois",
+                                "attributes": {
+                                    "doi": "10.1234/datacite-doi",
+                                    "titles": [{"title": "Datacite Example"}],
+                                    "creators": [
+                                        {
+                                            "givenName": "Jane",
+                                            "familyName": "Doe",
+                                        }
+                                    ],
+                                    "publicationYear": 2022,
+                                    "descriptions": [
+                                        {"description": "DataCite abstract"}
+                                    ],
+                                },
+                            }
+                        ]
+                    },
+                )
             if "api.datacite.org/dois/application/x-bibtex/" in url:
                 return httpx.Response(
                     200,

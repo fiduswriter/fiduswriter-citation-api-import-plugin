@@ -28,7 +28,7 @@ export class GesisSearcher {
                     must: [
                         {
                             query_string: {
-                                query: escape(searchTerm)
+                                query: searchTerm
                             }
                         }
                     ],
@@ -66,12 +66,16 @@ export class GesisSearcher {
                 method: "GET"
             }
         )
-            .then(response => response.json())
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status)
+                }
+                return response.json()
+            })
             .then(json => {
-                const items =
-                    json.hits && json.hits.hits
-                        ? json.hits.hits.map(hit => hit["_source"])
-                        : []
+                const items = json.hits?.hits
+                    ? json.hits.hits.map(hit => hit["_source"])
+                    : []
                 const searchEl = document.getElementById(
                     "bibimport-search-result-gesis"
                 )
@@ -103,5 +107,6 @@ export class GesisSearcher {
         )
             .then(response => response.text())
             .then(bibtex => this.importer.importBibtex(bibtex))
+            .catch(error => console.error("GESIS BibTeX import failed:", error))
     }
 }

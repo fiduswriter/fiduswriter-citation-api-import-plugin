@@ -18,12 +18,17 @@ export class CrossrefSearcher {
 
     lookup(searchTerm) {
         return fetch(
-            `/api/citation_api_import/proxy/https://api.crossref.org/v1/works?query.bibliographic=${encodeURIComponent(escape(searchTerm))}&rows=5&select=DOI,ISBN,title,author,published,abstract`,
+            `/api/citation_api_import/proxy/https://api.crossref.org/v1/works?query.bibliographic=${encodeURIComponent(searchTerm)}&rows=5&select=DOI,ISBN,title,author,published,abstract`,
             {
                 method: "GET"
             }
         )
-            .then(response => response.json())
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status)
+                }
+                return response.json()
+            })
             .then(json => {
                 const searchEl = document.getElementById(
                     "bibimport-search-result-crossref"
@@ -54,7 +59,15 @@ export class CrossrefSearcher {
                 }
             }
         )
-            .then(response => response.text())
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status)
+                }
+                return response.text()
+            })
             .then(bibtex => this.importer.importBibtex(bibtex))
+            .catch(error =>
+                console.error("Crossref BibTeX import failed:", error)
+            )
     }
 }
