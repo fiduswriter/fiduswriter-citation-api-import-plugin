@@ -148,12 +148,49 @@ class CitationImportTest(SeleniumHelper, ChannelsLiveServerTestCase):
             username="Yeti", email="yeti@snowman.com", passtext="otter1"
         )
 
+    def _assert_api_import_stylesheet_loaded(self):
+        """The dialog stylesheet must come from STATIC_URL and load as CSS.
+
+        Passing a bare "citation_api_import.css" to ensureCSS makes the
+        browser resolve it relative to the current page (e.g.
+        /bibliography/citation_api_import.css), which Django answers with a
+        301 to an HTML page that the browser refuses to apply as CSS.
+        """
+        WebDriverWait(self.driver, 10).until(
+            lambda driver: driver.execute_script(
+                """
+                var links = Array.from(
+                    document.querySelectorAll('link[rel~="stylesheet"]')
+                ).filter(function(l) {
+                    return l.href.indexOf("citation_api_import.css") !== -1;
+                });
+                if (!links.length) {
+                    return false;
+                }
+                return links.every(function(l) {
+                    var path = new URL(l.href, document.baseURI).pathname;
+                    if (path.indexOf("/bibliography/") === 0 ||
+                            path.indexOf("/document/") === 0) {
+                        return false;
+                    }
+                    try {
+                        return !!(l.sheet && l.sheet.cssRules.length > 0);
+                    } catch (e) {
+                        return false;
+                    }
+                });
+                """
+            ),
+            message="citation_api_import.css must load from static storage",
+        )
+
     def test_import_on_bibliography_page(self):
         self.login_user(self.user, self.driver, self.client)
         self.driver.get(self.base_url + "/bibliography")
         self.driver.find_element(
             By.XPATH, '//*[normalize-space()="Import from Database"]'
         ).click()
+        self._assert_api_import_stylesheet_loaded()
         self.driver.find_element(By.ID, "bibimport-enable-crossref").click()
         self.driver.find_element(By.ID, "bibimport-search-text").send_keys(
             "Money"
@@ -213,6 +250,7 @@ class CitationImportTest(SeleniumHelper, ChannelsLiveServerTestCase):
         self.driver.find_element(
             By.XPATH, '//*[normalize-space()="Import from database"]'
         ).click()
+        self._assert_api_import_stylesheet_loaded()
         self.driver.find_element(By.ID, "bibimport-enable-gesis").click()
         self.driver.find_element(By.ID, "bibimport-search-text").send_keys(
             "Fish"

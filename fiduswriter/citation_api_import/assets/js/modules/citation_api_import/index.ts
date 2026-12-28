@@ -17,7 +17,7 @@ export class BibLatexApiImporter {
     }
 
     init() {
-        ensureCSS(["citation_api_import.css"])
+        ensureCSS(staticUrl("css/citation_api_import.css"))
         // Add search providers
         this.searchers.push(new DataciteSearcher(this))
         this.searchers.push(new CrossrefSearcher(this))
