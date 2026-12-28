@@ -1,26 +1,36 @@
 import {escapeText} from "fwtoolkit"
 
+const esc = value =>
+    escapeText(value === null || value === undefined ? "" : String(value))
+
+const truncate = (value, maxLength) => {
+    const text = value === null || value === undefined ? "" : String(value)
+    return text.length < maxLength
+        ? esc(text)
+        : `${esc(text.substring(0, maxLength))}...`
+}
+
 export const searchApiTemplate = ({searchers}) =>
     `<p>
         <input id="bibimport-search-text" class="linktitle" type="text" value=""
-                placeholder="${gettext("Title, Author, DOI, etc.")}"><br>
-        ${searchers.map(searcher => `<input type="checkbox" class="bibimport-search-enabled" id="bibimport-enable-${searcher.id}">&nbsp;${escapeText(searcher.name)}`).join(" ")}
+                placeholder="${esc(gettext("Title, Author, DOI, etc."))}"><br>
+        ${searchers.map(searcher => `<input type="checkbox" class="bibimport-search-enabled" id="bibimport-enable-${esc(searcher.id)}">&nbsp;${esc(searcher.name)}`).join(" ")}
         <button id="bibimport-search-button" class="fw-button fw-dark" type="button">
-            ${gettext("search")}
+            ${esc(gettext("search"))}
         </button>
     </p>
     <div id="bibimport-search-header"></div>
-    ${searchers.map(searcher => `<div id="bibimport-search-result-${searcher.id}" class="bibimport-search-result"></div>`).join("")}`
+    ${searchers.map(searcher => `<div id="bibimport-search-result-${esc(searcher.id)}" class="bibimport-search-result"></div>`).join("")}`
 
 export const searchApiResultGesisTemplate = ({items}) => {
     return (
         '<h3 class="fw-green-title">GESIS Search</h3><table class="fw-data-table fw-large dataTable-table">' +
         `<tr>
             <th></th>
-            <th>${gettext("Title")}</th>
-            <th>${gettext("Author(s)")}</th>
-            <th>${gettext("Published")}</th>
-            <th>${gettext("Abstract")}</th>
+            <th>${esc(gettext("Title"))}</th>
+            <th>${esc(gettext("Author(s)"))}</th>
+            <th>${esc(gettext("Published"))}</th>
+            <th>${esc(gettext("Abstract"))}</th>
         </tr>` +
         items
             .map(item => {
@@ -28,54 +38,34 @@ export const searchApiResultGesisTemplate = ({items}) => {
                     ? typeof item.title === "object"
                         ? item.title[0]
                         : item.title
-                    : false
+                    : ""
                 const itemAbstract = item.abstract
                     ? typeof item.abstract === "object"
                         ? item.abstract[0]
                         : item.abstract
-                    : false
+                    : ""
+                const authors = Array.isArray(item.person)
+                    ? item.person.join("; ")
+                    : item.person || ""
                 return `<tr class="item">
                 <td><button type="button"
                         class="api-import fw-button fw-orange fw-small"
-                        data-id="${item.id}"
-                        data-type="${item.type}"
+                        data-id="${esc(item.id)}"
+                        data-type="${esc(item.type)}"
                 >
-                    ${gettext("Import")}
+                    ${esc(gettext("Import"))}
                 </button></td>
                 <td>
-                ${
-                    itemTitle
-                        ? `<h3>
-                        ${escapeText(itemTitle)}
-                    </h3>`
-                        : ""
-                }
+                ${itemTitle ? `<h3>${esc(itemTitle)}</h3>` : ""}
                 </td>
                 <td>
-                ${
-                    item.person && item.person.length
-                        ? `<p>
-                        ${item.person.join("; ")}
-                    </p>`
-                        : ""
-                }
+                    ${authors ? `<p>${esc(authors)}</p>` : ""}
                 </td>
                 <td>
-                ${item.date ? `<p>${item.date}</p>` : ""}
+                    ${item.date ? `<p>${esc(item.date)}</p>` : ""}
                 </td>
                 <td>
-                ${
-                    itemAbstract
-                        ? `<p>
-                        ${
-                            itemAbstract.length < 200
-                                ? escapeText(itemAbstract)
-                                : escapeText(itemAbstract.substring(0, 200)) +
-                                  "..."
-                        }
-                    </p>`
-                        : ""
-                }
+                    ${itemAbstract ? `<p>${truncate(itemAbstract, 200)}</p>` : ""}
                 </td>
             </tr>`
             })
@@ -89,36 +79,34 @@ export const searchApiResultDataciteTemplate = ({items}) => {
         '<h3 class="fw-green-title">Datacite</h3><table class="fw-data-table fw-large dataTable-table">' +
         `<tr>
             <th></th>
-            <th>${gettext("Title")}</th>
-            <th>${gettext("Author(s)")}</th>
-            <th>${gettext("Published")}</th>
-            <th>${gettext("DOI")}</th>
-            <th>${gettext("Description")}</th>
+            <th>${esc(gettext("Title"))}</th>
+            <th>${esc(gettext("Author(s)"))}</th>
+            <th>${esc(gettext("Published"))}</th>
+            <th>${esc(gettext("DOI"))}</th>
+            <th>${esc(gettext("Description"))}</th>
         </tr>` +
         items
             .map(
                 item =>
                     `<tr class="item">
                 <td><button type="button" class="api-import fw-button fw-orange fw-small"
-                        data-doi="${escapeText(String(item.doi || ""))}">
-                    ${gettext("Import")}
+                        data-doi="${esc(String(item.doi || ""))}">
+                    ${esc(gettext("Import"))}
                 </button></td>
                 <td><h3>
-                    ${escapeText(item.title)}
+                    ${esc(item.title)}
                 </h3></td>
                 <td>
                 ${
-                    item.author
+                    Array.isArray(item.author) && item.author.length
                         ? `<p>
                         ${item.author
                             .map(author =>
                                 author.literal
-                                    ? escapeText(String(author.literal))
-                                    : `${escapeText(
-                                          String(author.family || "")
-                                      )} ${escapeText(
+                                    ? esc(String(author.literal))
+                                    : `${esc(String(author.family || ""))} ${esc(
                                           String(author.given || "")
-                                      )}`
+                                      )}`.trim()
                             )
                             .join(", ")}
                     </p>`
@@ -126,29 +114,13 @@ export const searchApiResultDataciteTemplate = ({items}) => {
                 }
                 </td>
                 <td>
-                ${
-                    item.published
-                        ? `<p>${escapeText(String(item.published))}</p>`
-                        : ""
-                }
+                    ${item.published ? `<p>${esc(item.published)}</p>` : ""}
                 </td>
                 <td>
-                ${item.doi ? `<p>${escapeText(String(item.doi))}</p>` : ""}
+                    ${item.doi ? `<p>${esc(item.doi)}</p>` : ""}
                 </td>
                 <td>
-                ${
-                    item.description
-                        ? `<p>
-                        ${
-                            item.description.length < 200
-                                ? escapeText(item.description)
-                                : escapeText(
-                                      item.description.substring(0, 200)
-                                  ) + "..."
-                        }
-                    </p>`
-                        : ""
-                }
+                    ${item.description ? `<p>${truncate(item.description, 200)}</p>` : ""}
                 </td>
             </tr>`
             )
@@ -162,34 +134,34 @@ export const searchApiResultPubmedTemplate = ({items}) => {
         '<h3 class="fw-green-title">Pubmed</h3><table class="fw-data-table fw-large dataTable-table">' +
         `<tr>
             <th></th>
-            <th>${gettext("Title")}</th>
-            <th>${gettext("Author(s)")}</th>
-            <th>${gettext("Published")}</th>
-            <th>${gettext("Journal")}</th>
-            <th>${gettext("PMID")}</th>
+            <th>${esc(gettext("Title"))}</th>
+            <th>${esc(gettext("Author(s)"))}</th>
+            <th>${esc(gettext("Published"))}</th>
+            <th>${esc(gettext("Journal"))}</th>
+            <th>${esc(gettext("PMID"))}</th>
         </tr>` +
         items
             .map(
                 item =>
                     `<tr class="item">
                 <td><button type="button" class="api-import fw-button fw-orange fw-small"
-                        data-pmid="${item.pmid}">
-                    ${gettext("Import")}
+                        data-pmid="${esc(item.pmid)}">
+                    ${esc(gettext("Import"))}
                 </button></td>
                 <td><h3>
-                    ${item.title}
+                    ${esc(item.title)}
                 </h3></td>
                 <td>
-                    <p>${item.authors}</p>
+                    <p>${esc(item.authors)}</p>
                 </td>
                 <td>
-                    <p>${item.published}</p>
+                    <p>${esc(item.published)}</p>
                 </td>
                 <td>
-                    <p>${item.journalTitle}</p>
+                    <p>${esc(item.journalTitle)}</p>
                 </td>
                 <td>
-                    <p>${item.pmid}</p>
+                    <p>${esc(item.pmid)}</p>
                 </td>
             </tr>`
             )
@@ -203,9 +175,9 @@ export const searchApiResultCrossrefTemplate = ({items}) => {
         '<h3 class="fw-green-title">Crossref</h3><table class="fw-data-table fw-large dataTable-table">' +
         `<tr>
             <th></th>
-            <th>${gettext("Title/Published")}</th>
-            <th>${gettext("DOI")}</th>
-            <th>${gettext("Abstract")}</th>
+            <th>${esc(gettext("Title/Published"))}</th>
+            <th>${esc(gettext("DOI"))}</th>
+            <th>${esc(gettext("Abstract"))}</th>
         </tr>` +
         items
             .map(item => {
@@ -216,33 +188,21 @@ export const searchApiResultCrossrefTemplate = ({items}) => {
                               .join(", ")
                         : ""
                 const abstractWithoutHTML = item.abstract
-                    ? item.abstract.replace(/<[^>]*>?/gm, "")
+                    ? String(item.abstract).replace(/<[^>]*>?/gm, "")
                     : ""
                 return `<tr class="item">
                 <td><button type="button" class="api-import fw-button fw-orange fw-small"
-                        data-doi="${item.DOI}">
-                    ${gettext("Import")}
+                        data-doi="${esc(item.DOI)}">
+                    ${esc(gettext("Import"))}
                 </button></td>
                 <td><h3>
-                    ${item.title} ${publishedDate}
+                    ${esc(item.title)} ${esc(publishedDate)}
                 </h3></td>
                 <td>
-                ${item.DOI ? `<p>${item.DOI}</p>` : ""}
+                    ${item.DOI ? `<p>${esc(item.DOI)}</p>` : ""}
                 </td>
                 <td>
-                ${
-                    abstractWithoutHTML.length
-                        ? `<p>
-                        ${
-                            abstractWithoutHTML.length < 200
-                                ? escapeText(abstractWithoutHTML)
-                                : escapeText(
-                                      abstractWithoutHTML.substring(0, 200)
-                                  ) + "..."
-                        }
-                    </p>`
-                        : ""
-                }
+                    ${abstractWithoutHTML.length ? `<p>${truncate(abstractWithoutHTML, 200)}</p>` : ""}
                 </td>
             </tr>`
             })
@@ -256,29 +216,33 @@ export const searchApiResultZenonTemplate = ({items}) => {
         '<h3 class="fw-green-title">Zenon</h3><table class="fw-data-table fw-large dataTable-table">' +
         `<tr>
             <th></th>
-            <th>${gettext("Title")}</th>
-            <th>${gettext("Author(s)")}</th>
-            <th>${gettext("Published")}</th>
+            <th>${esc(gettext("Title"))}</th>
+            <th>${esc(gettext("Author(s)"))}</th>
+            <th>${esc(gettext("Published"))}</th>
         </tr>` +
         items
-            .map(
-                item =>
-                    `<tr class="item">
-                <td><button type="button" class="api-import fw-button fw-orange fw-small"
-                        data-id="${item.id}">
-                    ${gettext("Import")}
+            .map(item => {
+                const authors = Array.isArray(item.authors)
+                    ? item.authors.join(", ")
+                    : item.authors || ""
+                return `<tr class="item">
+                <td><button type="button"
+                        class="api-import fw-button fw-orange fw-small"
+                        data-id="${esc(item.id)}"
+                >
+                    ${esc(gettext("Import"))}
                 </button></td>
                 <td><h3>
-                    ${item.title}
+                    ${esc(item.title)}
                 </h3></td>
                 <td>
-                    <p>${item.authors}</p>
+                    ${authors ? `<p>${esc(authors)}</p>` : ""}
                 </td>
                 <td>
-                    <p>${item.published}</p>
+                    ${item.published ? `<p>${esc(item.published)}</p>` : ""}
                 </td>
             </tr>`
-            )
+            })
             .join("") +
         "</table>"
     )

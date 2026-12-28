@@ -1,4 +1,7 @@
+import hashlib
+import json
 import time
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 from selenium.webdriver.common.by import By
@@ -17,6 +20,31 @@ class CitationImportTest(SeleniumHelper, ChannelsLiveServerTestCase):
 
         async def mock_get(self, url, **kwargs):
             if "api.crossref.org/v1/works?" in url:
+                if "xss-payload" in url:
+                    return httpx.Response(
+                        200,
+                        json={
+                            "status": "ok",
+                            "message": {
+                                "items": [
+                                    {
+                                        "DOI": '10.1234/x" onmouseover="window.__xssDoi=1',
+                                        "title": [
+                                            '<img src=x onerror="window.__xssTitle=1">'
+                                        ],
+                                        "author": [
+                                            {
+                                                "family": "<b>Bad</b>",
+                                                "given": "X",
+                                            }
+                                        ],
+                                        "published": {"date-parts": [[2020]]},
+                                        "abstract": "<p>Safe <script>window.__xssAbs=1</script></p>",
+                                    }
+                                ]
+                            },
+                        },
+                    )
                 return httpx.Response(
                     200,
                     json={
@@ -115,6 +143,107 @@ class CitationImportTest(SeleniumHelper, ChannelsLiveServerTestCase):
                     "}",
                 )
             if "zenon.dainst.org" in url:
+                headers = kwargs.get("headers") or {}
+                cookie_header = headers.get("Cookie", "")
+                has_auth = "techaro.lol-anubis-auth-test=1" in cookie_header
+                if "/.within.website/x/cmd/anubis/api/pass-challenge" in url:
+                    qs = parse_qs(urlparse(url).query)
+                    cid = qs.get("id", [""])[0]
+                    resp_hash = qs.get("response", [""])[0]
+                    nonce = qs.get("nonce", [""])[0]
+                    redir = qs.get("redir", [""])[0]
+                    random_data = (
+                        "0123456789abcdef0123456789abcdef0123456789abcdef"
+                    )
+                    expected = hashlib.sha256(
+                        (random_data + nonce).encode("utf-8")
+                    ).hexdigest()
+                    verif_cookie_ok = (
+                        "techaro.lol-anubis-cookie-verification-test="
+                        "anubis-test-1"
+                    ) in cookie_header
+                    if (
+                        cid == "anubis-test-1"
+                        and resp_hash == expected
+                        and expected.startswith("0")
+                        and verif_cookie_ok
+                        and redir
+                    ):
+                        return httpx.Response(
+                            302,
+                            headers=[
+                                ("location", redir),
+                                (
+                                    "set-cookie",
+                                    "techaro.lol-anubis-auth-test=1; Path=/",
+                                ),
+                            ],
+                            text="Found",
+                        )
+                    return httpx.Response(403, text="invalid anubis challenge")
+                if "/Export" in url:
+                    if not has_auth:
+                        return httpx.Response(
+                            200, text="anubis_challenge login required"
+                        )
+                    return httpx.Response(
+                        200,
+                        text=(
+                            "@article{zenon123,\n"
+                            "  author = {Curie, Marie},\n"
+                            "  title = {Glass in Antiquity},\n"
+                            "  year = {1921}\n}"
+                        ),
+                    )
+                if "/Search/Results" in url:
+                    if has_auth:
+                        return httpx.Response(
+                            200,
+                            text=(
+                                '<ul class="record-list search-results-solr">'
+                                '<li id="result0" class="result ajaxItem">'
+                                '<input type="hidden" value="zenon123" class="hiddenId" />'
+                                '<div class="col-sm-8 middle">'
+                                '<div><a href="/Record/zenon123" class="title getFull">'
+                                '<img src=x onerror="window.__zenonXss=1">Glass in Antiquity'
+                                "</a></div><div>von "
+                                '<a href="/Author/Home?author=Curie">'
+                                "Curie, Marie, 1867-</a><br/>"
+                                "Veröffentlicht in Aarhus 1921."
+                                "</div></div></li></ul>"
+                            ),
+                            headers={"content-type": "text/html"},
+                        )
+                    challenge_json = json.dumps(
+                        {
+                            "rules": {"algorithm": "fast", "difficulty": 1},
+                            "challenge": {
+                                "id": "anubis-test-1",
+                                "randomData": (
+                                    "0123456789abcdef0123456789abcdef"
+                                    "0123456789abcdef"
+                                ),
+                            },
+                        }
+                    )
+                    return httpx.Response(
+                        200,
+                        text=(
+                            '<html><head><script id="anubis_challenge" '
+                            'type="application/json">'
+                            + challenge_json
+                            + "</script></head><body>"
+                            "Making sure you are not a bot!</body></html>"
+                        ),
+                        headers=[
+                            ("content-type", "text/html"),
+                            (
+                                "set-cookie",
+                                "techaro.lol-anubis-cookie-verification-test="
+                                "anubis-test-1; Path=/",
+                            ),
+                        ],
+                    )
                 return httpx.Response(200, text="<html><body></body></html>")
             if "europepmc" in url:
                 return httpx.Response(200, json={"resultList": {"result": []}})
@@ -251,9 +380,13 @@ class CitationImportTest(SeleniumHelper, ChannelsLiveServerTestCase):
             By.XPATH, '//*[normalize-space()="Import from database"]'
         ).click()
         self._assert_api_import_stylesheet_loaded()
-        self.driver.find_element(By.ID, "bibimport-enable-gesis").click()
+        self.assertEqual(
+            len(self.driver.find_elements(By.ID, "bibimport-enable-gesis")),
+            0,
+        )
+        self.driver.find_element(By.ID, "bibimport-enable-crossref").click()
         self.driver.find_element(By.ID, "bibimport-search-text").send_keys(
-            "Fish"
+            "Money"
         )
         WebDriverWait(self.driver, 10).until(
             EC.element_to_be_clickable((By.CSS_SELECTOR, "button.api-import"))
@@ -273,3 +406,120 @@ class CitationImportTest(SeleniumHelper, ChannelsLiveServerTestCase):
         # Edit editor explicitly
         self.driver.get(self.base_url + "/")
         time.sleep(1)
+
+    def test_crossref_results_escape_metadata(self):
+        self.login_user(self.user, self.driver, self.client)
+        self.driver.get(self.base_url + "/bibliography")
+        self.driver.find_element(
+            By.XPATH, '//button[contains(., "Import from Database")]'
+        ).click()
+        self._assert_api_import_stylesheet_loaded()
+        self.driver.find_element(By.ID, "bibimport-enable-crossref").click()
+        inp = self.driver.find_element(By.ID, "bibimport-search-text")
+        self.driver.execute_script(
+            "arguments[0].value = 'xss-payload';"
+            "arguments[0].dispatchEvent(new Event('input', {bubbles: true}));",
+            inp,
+        )
+        WebDriverWait(self.driver, 15).until(
+            EC.presence_of_element_located(
+                (
+                    By.CSS_SELECTOR,
+                    "#bibimport-search-result-crossref .api-import",
+                )
+            )
+        )
+        self.assertEqual(
+            len(
+                self.driver.find_elements(
+                    By.CSS_SELECTOR, "#bibimport-search-result-crossref img"
+                )
+            ),
+            0,
+        )
+        self.assertEqual(
+            len(
+                self.driver.find_elements(
+                    By.CSS_SELECTOR, "#bibimport-search-result-crossref script"
+                )
+            ),
+            0,
+        )
+        self.assertIsNone(
+            self.driver.execute_script("return window.__xssTitle")
+        )
+        self.assertIsNone(self.driver.execute_script("return window.__xssAbs"))
+        btn = self.driver.find_element(
+            By.CSS_SELECTOR, "#bibimport-search-result-crossref .api-import"
+        )
+        self.assertIsNone(btn.get_attribute("onmouseover"))
+        self.assertIsNone(btn.get_attribute("onclick"))
+        self.assertEqual(
+            btn.get_attribute("data-doi"),
+            '10.1234/x" onmouseover="window.__xssDoi=1',
+        )
+
+    def test_zenon_anubis_human_check_flow(self):
+        self.login_user(self.user, self.driver, self.client)
+        self.driver.get(self.base_url + "/bibliography")
+        self.driver.execute_script("window.sessionStorage.clear()")
+        self.driver.find_element(
+            By.XPATH, '//button[contains(., "Import from Database")]'
+        ).click()
+        self._assert_api_import_stylesheet_loaded()
+
+        self.assertEqual(
+            len(self.driver.find_elements(By.ID, "bibimport-enable-gesis")),
+            0,
+        )
+        self.driver.find_element(By.ID, "bibimport-enable-zenon").click()
+        self.driver.find_element(By.ID, "bibimport-search-text").send_keys(
+            "glass"
+        )
+
+        verify_btn = WebDriverWait(self.driver, 15).until(
+            EC.element_to_be_clickable((By.ID, "bibimport-zenon-verify"))
+        )
+        verify_btn.click()
+
+        WebDriverWait(self.driver, 25).until(
+            EC.element_to_be_clickable(
+                (By.CSS_SELECTOR, "#bibimport-search-result-zenon .api-import")
+            )
+        )
+        # XSS metadata must be rendered as text, not live DOM elements.
+        self.assertEqual(
+            len(
+                self.driver.find_elements(
+                    By.CSS_SELECTOR, "#bibimport-search-result-zenon img"
+                )
+            ),
+            0,
+        )
+        self.assertIsNone(
+            self.driver.execute_script("return window.__zenonXss")
+        )
+        zenon_html = self.driver.find_element(
+            By.ID, "bibimport-search-result-zenon"
+        ).get_attribute("innerHTML")
+        self.assertIn("Glass in Antiquity", zenon_html)
+        # Author birth year 1867- must not be used as publication year 1921.
+        self.assertIn("1921", zenon_html)
+        self.assertNotIn("<p>1867</p>", zenon_html)
+
+        self.driver.find_element(
+            By.CSS_SELECTOR, "#bibimport-search-result-zenon .api-import"
+        ).click()
+        WebDriverWait(self.driver, 15).until(
+            EC.presence_of_element_located(
+                (By.CSS_SELECTOR, ".edit-bib.fw-link-text")
+            )
+        )
+        self.assertEqual(
+            len(
+                self.driver.find_elements(
+                    By.CSS_SELECTOR, ".edit-bib.fw-link-text"
+                )
+            ),
+            1,
+        )

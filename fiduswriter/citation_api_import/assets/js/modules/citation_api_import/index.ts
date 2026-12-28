@@ -3,10 +3,12 @@ import {BibLatexParser} from "bibliojson"
 import {Dialog, ensureCSS} from "fwtoolkit"
 import {CrossrefSearcher} from "./crossref"
 import {DataciteSearcher} from "./datacite"
-import {GesisSearcher} from "./gesis"
+// GESIS is temporarily disabled because Cloudflare blocks server-side
+// requests with a hard block (not a solvable human check).
+// import {GesisSearcher} from "./gesis"
 import {PubmedSearcher} from "./pubmed"
 import {searchApiTemplate} from "./templates"
-//import {ZenonSearcher} from "./zenon"
+import {ZenonSearcher} from "./zenon"
 
 export class BibLatexApiImporter {
     constructor(bibDB, addToListCall) {
@@ -21,9 +23,9 @@ export class BibLatexApiImporter {
         // Add search providers
         this.searchers.push(new DataciteSearcher(this))
         this.searchers.push(new CrossrefSearcher(this))
-        this.searchers.push(new GesisSearcher(this))
+        //this.searchers.push(new GesisSearcher(this))
         this.searchers.push(new PubmedSearcher(this))
-        //this.searchers.push(new ZenonSearcher(this))
+        this.searchers.push(new ZenonSearcher(this))
         // Add form to DOM
         this.dialog = new Dialog({
             width: 940,
@@ -114,10 +116,22 @@ export class BibLatexApiImporter {
 
     importBibtex(bibtex) {
         // Mostly copied from ./file.js
-        const bibData = new BibLatexParser(bibtex)
-        const tmpDB = bibData.parse().entries
+        let tmpDB
+        try {
+            const bibData = new BibLatexParser(bibtex)
+            tmpDB = bibData.parse().entries || {}
+        } catch (error) {
+            return Promise.reject(
+                new Error(`Invalid BibTeX received: ${error.message}`)
+            )
+        }
 
         const bibKeys = Object.keys(tmpDB)
+        if (!bibKeys.length) {
+            return Promise.reject(
+                new Error("No BibTeX entries found in response")
+            )
+        }
         // There should only be one bibkey
         // We iterate anyway, just in case there is more than one.
         bibKeys.forEach(bibKey => {
@@ -141,7 +155,7 @@ export class BibLatexApiImporter {
                 bibEntry.fields.author = [{literal: []}]
             }
         })
-        this.bibDB.saveBibEntries(tmpDB, true).then(idTranslations => {
+        return this.bibDB.saveBibEntries(tmpDB, true).then(idTranslations => {
             const newIds = idTranslations.map(idTrans => idTrans[1])
             this.addToListCall(newIds)
         })
