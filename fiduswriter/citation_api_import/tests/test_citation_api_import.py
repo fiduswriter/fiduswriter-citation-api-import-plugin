@@ -382,7 +382,7 @@ class CitationImportTest(SeleniumHelper, ChannelsLiveServerTestCase):
         self._assert_api_import_stylesheet_loaded()
         self.assertEqual(
             len(self.driver.find_elements(By.ID, "bibimport-enable-gesis")),
-            0,
+            1,
         )
         self.driver.find_element(By.ID, "bibimport-enable-crossref").click()
         self.driver.find_element(By.ID, "bibimport-search-text").send_keys(
@@ -470,7 +470,7 @@ class CitationImportTest(SeleniumHelper, ChannelsLiveServerTestCase):
 
         self.assertEqual(
             len(self.driver.find_elements(By.ID, "bibimport-enable-gesis")),
-            0,
+            1,
         )
         self.driver.find_element(By.ID, "bibimport-enable-zenon").click()
         self.driver.find_element(By.ID, "bibimport-search-text").send_keys(
@@ -523,3 +523,208 @@ class CitationImportTest(SeleniumHelper, ChannelsLiveServerTestCase):
             ),
             1,
         )
+
+    def _install_gesis_fetch_mock(self):
+        source = """
+        (function() {
+            if (window.__gesisMockInstalled) return;
+            window.__gesisMockInstalled = true;
+            var origFetch = window.fetch.bind(window);
+            window.fetch = function(input, init) {
+                var url = typeof input === 'string' ? input : (input && input.url) || '';
+                if (url.indexOf('https://search.gesis.org/searchengine') === 0) {
+                    window.__gesisLastCred = (init && init.credentials) || 'same-origin';
+                    window.__gesisCalls = (window.__gesisCalls || 0) + 1;
+                    if (url.indexOf('blockme') !== -1) {
+                        return Promise.resolve(new Response('blocked', {status: 403, headers: {'Content-Type': 'text/html'}}));
+                    }
+                    var payload = {
+                        hits: {hits: [
+                            {_id: 'rec-nodoi', _source: {
+                                id: 'rec-nodoi', type: 'publication',
+                                title: '<img src=x onerror="window.__gesisXss=1">Social Trust',
+                                person: ['Smith, John', 'Doe, Jane'],
+                                date: '2021',
+                                coreJournalTitle: 'Journal of Trust',
+                                abstract: ['An abstract about trust']
+                            }},
+                            {_id: 'rec-doi', _source: {
+                                id: 'rec-doi', type: 'research_data',
+                                title: 'Panel Dataset 2020',
+                                person: ['Doe, Jane'],
+                                date: '2020',
+                                doi: 'https://doi.org/10.7802/1234'
+                            }}
+                        ]}
+                    };
+                    return Promise.resolve(new Response(
+                        JSON.stringify(payload),
+                        {status: 200, headers: {'Content-Type': 'application/json'}}
+                    ));
+                }
+                return origFetch(input, init);
+            };
+        })();
+        """
+        result = self.driver.execute_cdp_cmd(
+            "Page.addScriptToEvaluateOnNewDocument", {"source": source}
+        )
+        return result["identifier"]
+
+    def _remove_gesis_fetch_mock(self, identifier):
+        self.driver.execute_cdp_cmd(
+            "Page.removeScriptToEvaluateOnNewDocument",
+            {"identifier": identifier},
+        )
+
+    def test_gesis_direct_browser_search_and_local_bibtex(self):
+        self.login_user(self.user, self.driver, self.client)
+        ident = self._install_gesis_fetch_mock()
+        try:
+            self.driver.get(self.base_url + "/bibliography")
+            self.driver.find_element(
+                By.XPATH, '//button[contains(., "Import from Database")]'
+            ).click()
+            self._assert_api_import_stylesheet_loaded()
+
+            self.driver.find_element(By.ID, "bibimport-enable-gesis").click()
+            inp = self.driver.find_element(By.ID, "bibimport-search-text")
+            self.driver.execute_script(
+                "arguments[0].value = 'trust';"
+                "arguments[0].dispatchEvent(new Event('input', {bubbles: true}));",
+                inp,
+            )
+            WebDriverWait(self.driver, 15).until(
+                EC.presence_of_all_elements_located(
+                    (
+                        By.CSS_SELECTOR,
+                        "#bibimport-search-result-gesis .api-import",
+                    )
+                )
+            )
+            time.sleep(0.5)
+            buttons = self.driver.find_elements(
+                By.CSS_SELECTOR, "#bibimport-search-result-gesis .api-import"
+            )
+            self.assertEqual(len(buttons), 2)
+            self.assertEqual(
+                self.driver.execute_script("return window.__gesisLastCred"),
+                "omit",
+            )
+            self.assertEqual(
+                len(
+                    self.driver.find_elements(
+                        By.CSS_SELECTOR,
+                        "#bibimport-search-result-gesis img",
+                    )
+                ),
+                0,
+            )
+            self.assertIsNone(
+                self.driver.execute_script("return window.__gesisXss")
+            )
+            self.assertIn(
+                "Smith, John; Doe, Jane",
+                self.driver.find_element(
+                    By.ID, "bibimport-search-result-gesis"
+                ).text,
+            )
+
+            # First item has no DOI -> local BibTeX built from metadata.
+            buttons[0].click()
+            WebDriverWait(self.driver, 15).until(
+                EC.presence_of_element_located(
+                    (By.CSS_SELECTOR, ".edit-bib.fw-link-text")
+                )
+            )
+            self.assertEqual(
+                len(
+                    self.driver.find_elements(
+                        By.CSS_SELECTOR, ".edit-bib.fw-link-text"
+                    )
+                ),
+                1,
+            )
+        finally:
+            self._remove_gesis_fetch_mock(ident)
+
+    def test_gesis_doi_proxy_and_error_fallback(self):
+        self.login_user(self.user, self.driver, self.client)
+        ident = self._install_gesis_fetch_mock()
+        try:
+            self.driver.get(self.base_url + "/bibliography")
+            self.driver.find_element(
+                By.XPATH, '//button[contains(., "Import from Database")]'
+            ).click()
+            self.driver.find_element(By.ID, "bibimport-enable-gesis").click()
+            inp = self.driver.find_element(By.ID, "bibimport-search-text")
+            self.driver.execute_script(
+                "arguments[0].value = 'panel';"
+                "arguments[0].dispatchEvent(new Event('input', {bubbles: true}));",
+                inp,
+            )
+            WebDriverWait(self.driver, 15).until(
+                EC.presence_of_all_elements_located(
+                    (
+                        By.CSS_SELECTOR,
+                        "#bibimport-search-result-gesis .api-import",
+                    )
+                )
+            )
+            time.sleep(0.5)
+            buttons = self.driver.find_elements(
+                By.CSS_SELECTOR, "#bibimport-search-result-gesis .api-import"
+            )
+            self.assertEqual(len(buttons), 2)
+
+            # Second item has a DOI -> BibTeX via DataCite proxy.
+            buttons[1].click()
+            WebDriverWait(self.driver, 15).until(
+                EC.presence_of_element_located(
+                    (By.CSS_SELECTOR, ".edit-bib.fw-link-text")
+                )
+            )
+            self.assertEqual(
+                len(
+                    self.driver.find_elements(
+                        By.CSS_SELECTOR, ".edit-bib.fw-link-text"
+                    )
+                ),
+                1,
+            )
+
+            # Reopen dialog and search "blockme" -> 403 -> fallback link.
+            self.driver.find_element(
+                By.XPATH, '//button[contains(., "Import from Database")]'
+            ).click()
+            self.driver.find_element(By.ID, "bibimport-enable-gesis").click()
+            inp2 = self.driver.find_element(By.ID, "bibimport-search-text")
+            self.driver.execute_script(
+                "arguments[0].value = 'blockme';"
+                "arguments[0].dispatchEvent(new Event('input', {bubbles: true}));",
+                inp2,
+            )
+            link = WebDriverWait(self.driver, 15).until(
+                EC.presence_of_element_located(
+                    (
+                        By.CSS_SELECTOR,
+                        '#bibimport-search-result-gesis a[target="_blank"]',
+                    )
+                )
+            )
+            self.assertTrue(
+                link.get_attribute("href").startswith(
+                    "https://search.gesis.org/?source="
+                )
+            )
+            self.assertIn("noopener", link.get_attribute("rel"))
+
+            uncaught = [
+                entry
+                for entry in self.driver.get_log("browser")
+                if entry.get("level") == "SEVERE"
+                and "Uncaught" in entry.get("message", "")
+            ]
+            self.assertEqual(uncaught, [])
+        finally:
+            self._remove_gesis_fetch_mock(ident)

@@ -3,9 +3,7 @@ import {BibLatexParser} from "bibliojson"
 import {Dialog, ensureCSS} from "fwtoolkit"
 import {CrossrefSearcher} from "./crossref"
 import {DataciteSearcher} from "./datacite"
-// GESIS is temporarily disabled because Cloudflare blocks server-side
-// requests with a hard block (not a solvable human check).
-// import {GesisSearcher} from "./gesis"
+import {GesisSearcher} from "./gesis"
 import {PubmedSearcher} from "./pubmed"
 import {searchApiTemplate} from "./templates"
 import {ZenonSearcher} from "./zenon"
@@ -23,7 +21,7 @@ export class BibLatexApiImporter {
         // Add search providers
         this.searchers.push(new DataciteSearcher(this))
         this.searchers.push(new CrossrefSearcher(this))
-        //this.searchers.push(new GesisSearcher(this))
+        this.searchers.push(new GesisSearcher(this))
         this.searchers.push(new PubmedSearcher(this))
         this.searchers.push(new ZenonSearcher(this))
         // Add form to DOM
@@ -37,7 +35,9 @@ export class BibLatexApiImporter {
         })
         this.dialog.open()
 
-        // Auto search for text 4 chars and longer
+        // Auto search for text 4 chars and longer, debounced so typing does
+        // not fire a burst of requests on every keystroke.
+        let searchTimer = null
         document
             .querySelectorAll(
                 "#bibimport-search-text,.bibimport-search-enabled"
@@ -55,7 +55,16 @@ export class BibLatexApiImporter {
                         document.getElementById(
                             "bibimport-search-header"
                         ).innerHTML = gettext("Looking...")
-                        this.search(searchTerm)
+                        if (searchTimer) {
+                            clearTimeout(searchTimer)
+                        }
+                        searchTimer = setTimeout(() => {
+                            searchTimer = null
+                            this.search(searchTerm)
+                        }, 400)
+                    } else if (searchTimer) {
+                        clearTimeout(searchTimer)
+                        searchTimer = null
                     }
                 })
             )
@@ -68,6 +77,10 @@ export class BibLatexApiImporter {
                 ).value
 
                 if (searchTerm.length > 1 && searchTerm.length < 4) {
+                    if (searchTimer) {
+                        clearTimeout(searchTimer)
+                        searchTimer = null
+                    }
                     document
                         .querySelectorAll(".bibimport-search-result")
                         .forEach(searchEl => (searchEl.innerHTML = ""))
